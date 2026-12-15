@@ -48,15 +48,15 @@ PICKUP_HEAL    = 25
 # size — высота спрайта на экране; у гигантов size>1 — они реально выше игрока.
 ENEMY_TYPES = {
     'bug': dict(                       # гуманоидный жук, красно-чёрный
-        hp=30, speed=62.0, damage=12, size=0.8,
+        hp=30, speed=40.0, damage=12, size=0.8,
         body=(150, 30, 25), dark=(35, 12, 12), eyes=(255, 210, 60),
         name='Жук'),
     'pirate': dict(                    # космический пират, жёлто-чёрный
-        hp=45, speed=78.0, damage=15, size=1.0,
+        hp=45, speed=48.0, damage=15, size=1.0,
         body=(220, 180, 40), dark=(25, 25, 25), eyes=(120, 230, 255),
         name='Пират'),
     'giant': dict(                     # синий гигант, втрое выше героя
-        hp=90, speed=42.0, damage=28, size=2.4,
+        hp=90, speed=28.0, damage=28, size=2.4,
         body=(60, 100, 220), dark=(20, 30, 80), eyes=(230, 250, 255),
         name='Гигант'),
 }
