@@ -301,6 +301,10 @@ class Game:
             if e.touch_damage(p):
                 hurt = True
         if hurt:
+            p.hurt_flash = True                       # только что получили урон -> вспышка
+        else:
+            p.hurt_flash = getattr(p, 'hurt_flash', False) and p.invuln > 0.6
+        if hurt:
             self._set_msg("Принято повреждение!", 1.0)
 
         for pr in list(self.projectiles):

@@ -22,6 +22,7 @@ class Player:
         self.crouch = False
         self.attack_t = 0.0                   # таймер удара (анимация)
         self.invuln = 0.0                     # неуязвимость после урона
+        self.hurt_flash = False               # вспышка экрана в кадр получения урона
         self.bob_phase = 0.0                  # покачивание при ходьбе
         self.deaths = 0                       # сколько раз сработал хроно-якорь
 

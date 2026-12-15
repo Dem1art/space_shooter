@@ -153,11 +153,13 @@ class UI:
             glow.fill(S.HEALTH_GLOW + (max(0, a),))
             screen.blit(glow, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
 
-        # вспышка после получения урона
-        if player.invuln > 0.6:
-            flash = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
-            flash.fill((255, 0, 0, int(120 * (player.invuln - 0.6) / 0.2)))
-            screen.blit(flash, (0, 0))
+        # вспышка после получения урона (alpha строго в диапазоне 0..255)
+        if player.invuln > 0.6 and getattr(player, 'hurt_flash', False):
+            a = int(120 * (min(player.invuln, 0.8) - 0.6) / 0.2)
+            a = max(0, min(255, a))
+            hurt = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+            hurt.fill((255, 0, 0, a))
+            screen.blit(hurt, (0, 0))
 
     # ---------------------------------------------------------- экраны
     def overlay(self, screen, lines, sub=""):
