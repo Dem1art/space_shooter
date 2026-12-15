@@ -26,14 +26,34 @@ class Player:
         self.deaths = 0                       # сколько раз сработал хроно-якорь
 
     def try_move(self, rnd, dx, dy):
-        """Скольжение вдоль стен: раздельная проверка осей."""
+        """Скольжение вдоль стен: раздельная проверка осей.
+
+        Шаг дробится на мелкие подшаги: даже при лаге/просадке FPS
+        (большом dt) игрок не «телепортируется» сквозь тонкие стены
+        и не оказывается внутри них.
+        """
         r = 0.25                              # радиус «тела»
-        nx = self.x + dx
-        if not self._blocked(rnd, nx, self.y, r):
-            self.x = nx
-        ny = self.y + dy
-        if not self._blocked(rnd, self.x, ny, r):
-            self.y = ny
+        n = max(1, int(math.hypot(dx, dy) / 0.1 + 0.999))
+        sx, sy = dx / n, dy / n
+        for _ in range(n):
+            moved = False
+            nx = self.x + sx
+            if not self._blocked(rnd, nx, self.y, r):
+                self.x = nx; moved = True
+            ny = self.y + sy
+            if not self._blocked(rnd, self.x, ny, r):
+                self.y = ny; moved = True
+            if not moved and sx == 0 and sy == 0:
+                break
+        # страховка: если по любой причине оказались в стене — выталкиваем
+        if self._blocked(rnd, self.x, self.y, r * 0.5):
+            for rad in (0.3, 0.6, 1.0, 1.6):
+                for a in range(8):
+                    ang = a * math.tau / 8
+                    tx, ty = self.x + math.cos(ang) * rad, self.y + math.sin(ang) * rad
+                    if not self._blocked(rnd, tx, ty, r):
+                        self.x, self.y = tx, ty
+                        return
 
     @staticmethod
     def _blocked(rnd, x, y, r):

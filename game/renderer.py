@@ -53,14 +53,24 @@ class Renderer:
         self._floor_surf = self._make_floor()
 
     # --------------------------------------------------------- helpers
+    @staticmethod
+    def _safe_int(v):
+        """int() с защитой от NaN/inf (лучи DDA на малых дистанциях)."""
+        try:
+            i = int(v)
+        except (ValueError, OverflowError):
+            return -10 ** 9          # за пределами карты -> считаем стеной
+        return i
+
     def _cell(self, x, y):
-        xi, yi = int(x), int(y)
+        xi, yi = self._safe_int(x), self._safe_int(y)
         if 0 <= xi < self.gw and 0 <= yi < self.gh:
             return self.grid[yi][xi]
         return '#'
 
     def is_wall(self, x, y):
-        if (int(x), int(y)) in self.open_cells:
+        key = (self._safe_int(x), self._safe_int(y))
+        if key in self.open_cells:
             return False
         return self._cell(x, y) in _CHAR2ID
 
@@ -83,7 +93,7 @@ class Renderer:
         key = (color_id, height, shade)
         surf = self._wall_cache.get(key)
         if surf is None:
-            base = self.wall_colors[color_id]
+            base = self.wall_colors.get(color_id, (120, 120, 130))
             col = tuple(max(0, min(255, int(c * shade))) for c in base)
             surf = pygame.Surface((max(1, round(self.scale_x) + 1), height))
             surf.fill(col)
@@ -97,6 +107,8 @@ class Renderer:
     # ------------------------------------------------------ raycasting
     def cast(self, px, py, angle):
         """DDA. Возвращает (dist, tex_id, side, hitx, hity) для одного луча."""
+        if not (math.isfinite(px) and math.isfinite(py) and math.isfinite(angle)):
+            return None                    # защита от NaN/inf в камере
         rdx, rdy = math.cos(angle), math.sin(angle)
         mapx, mapy = int(px), int(py)
         ddx = abs(1.0 / rdx) if rdx else 1e30

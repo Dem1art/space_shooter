@@ -196,6 +196,8 @@ class Game:
             return
         if self.state == 'ending':
             self.new_run()
+        elif self.level_def is None:          # из главного меню — начинаем забег заново
+            self.new_run()
         self.state = 'intro'
         self.intro_timer = 0.0
 
@@ -214,7 +216,7 @@ class Game:
     # ------------------------------------------------------- боевая логика
     def shoot(self):
         p = self.player
-        w = S.WEAPONS[p.weapon]
+        w = S.WEAPONS.get(p.weapon, S.WEAPONS[0])
         if p.attack_t > 0:
             return
         p.attack_t = w['cd']

@@ -114,7 +114,7 @@ class UI:
         screen.blit(self.f_small.render(tip, True, (180, 180, 190)), (20, 12))
 
         # оружие
-        wname = S.WEAPONS[player.weapon]['name']
+        wname = S.WEAPONS.get(player.weapon, S.WEAPONS[1])['name']
         wl = self.f_small.render(f"> {wname}", True, S.YELLOW)
         screen.blit(wl, (20, S.HEIGHT - 70))
 
@@ -139,7 +139,7 @@ class UI:
         kick = 0.0
         flash = False
         if player.attack_t > 0:
-            cd = S.WEAPONS[player.weapon]['cd']
+            cd = S.WEAPONS.get(player.weapon, S.WEAPONS[1])['cd']
             k = 1.0 - player.attack_t / cd                  # 0..1
             kick = math.sin(k * math.pi) * 26
             flash = k < 0.25 and player.weapon > 0          # вспышка дула
