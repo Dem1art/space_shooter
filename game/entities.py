@@ -92,6 +92,8 @@ class Enemy:
         self.hit_flash = 0.0
         self.shoot_cd = random.uniform(1.0, 2.5)   # таймер выстрела (пираты)
         self._wander = random.uniform(0, math.tau)
+        self.contact_cd = random.uniform(0.0, 1.0) # пауза между таранами жука/гиганта
+        self.lunge_t = 0.0                         # остаток времени рывка к игроку
 
     @property
     def damage(self):
@@ -113,6 +115,31 @@ class Enemy:
         # пираты держат дистанцию: слишком близко — отступают
         if self.kind == 'pirate' and chase and dist < 2.6:
             vx, vy = -vx, -vy
+        # жуки и гиганты НЕ прилипают к лицу: держат «боевую дистанцию».
+        # Цикл атаки: подход -> замирание (заметная подготовка) -> короткий рывок-таран -> отскок.
+        if self.kind in ('bug', 'giant') and chase:
+            min_d = 1.35 if self.kind == 'bug' else 1.75   # боевая дистанция
+            back_d = min_d + 0.9                           # на столько отпрыгивает после удара
+            self.contact_cd -= dt
+            if dist < min_d and self.contact_cd <= 0 and self.lunge_t <= 0:
+                self.contact_cd = random.uniform(1.6, 2.4)  # пауза до следующей атаки
+                self.lunge_t = -0.4                          # сначала 0.4с «зарядка» (стоим)
+            if self.lunge_t < 0:
+                self.lunge_t += dt                           # тикаем к нулю (значение отрицательное)
+                vx, vy = 0.0, 0.0                            # замираем перед броском
+                if self.lunge_t >= -0.02:
+                    self.lunge_t = 0.35                      # старт рывка вперёд
+            elif self.lunge_t > 0:
+                self.lunge_t -= dt                           # рывок — вперёд, ускоренно
+                step *= 1.8
+            elif dist < min_d + 0.35:
+                vx, vy = -vx, -vy                            # слишком близко — отходим
+            elif dist < back_d:
+                step *= 0.3                                  # у боевой дистанции почти стоим
+            # если враг по любой причине оказался вплотную — разрываем дистанцию,
+            # иначе он будет «висеть на лице» и спамить таранами
+            if dist < min_d and self.lunge_t <= 0:
+                vx, vy = -vx, -vy
         for axis, d in (('x', vx * step), ('y', vy * step)):
             nx = self.x + (d if axis == 'x' else 0)
             ny = self.y + (d if axis == 'y' else 0)
@@ -143,13 +170,16 @@ class Enemy:
         return True
 
     def touch_damage(self, player):
-        """Урон касания/тарана. У гиганта радиус больше."""
+        """Урон тарана. Сработав, жук/гигант «перезаряжается» — не долбит без пауз."""
         reach = self.RADIUS + 0.3 + (0.5 if self.kind == 'giant' else 0.0)
         if not self.alive or player.invuln > 0:
             return False
         if math.hypot(player.x - self.x, player.y - self.y) < reach:
             player.hp -= self.damage
-            player.invuln = 0.8
+            player.invuln = 1.2                       # longer grace window for the player
+            if self.kind in ('bug', 'giant'):
+                self.contact_cd = max(self.contact_cd, random.uniform(1.4, 2.2))
+                self.lunge_t = 0.0
             return True
         return False
 
