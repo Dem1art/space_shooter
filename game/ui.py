@@ -32,6 +32,52 @@ class UI:
         # прорисовка меча один раз (потом масштабируем/двигаеть)
         self.sword = self._make_sword()
 
+    def _draw_gun(self, screen, wid, kick, bob, flash):
+        """Вид снизу-вверх: ствол в правой нижней четверти экрана."""
+        x = S.WIDTH - 190
+        y = S.HEIGHT - 130 + bob + kick
+        steel = (150, 155, 165)
+        dark = (45, 48, 55)
+        if wid == 0:                       # приклад/кулак
+            pygame.draw.rect(screen, (95, 70, 45), (x + 30, y + 30, 120, 40))
+            pygame.draw.rect(screen, dark, (x + 130, y + 38, 60, 22))
+        elif wid == 1:                     # пистолет
+            pygame.draw.rect(screen, dark, (x + 60, y + 20, 90, 26))
+            pygame.draw.rect(screen, dark, (x + 66, y + 40, 26, 55))
+            pygame.draw.rect(screen, steel, (x + 140, y + 24, 26, 16))
+            muzzle = (x + 170, y + 32)
+        elif wid == 2:                     # винтовка
+            pygame.draw.rect(screen, dark, (x + 20, y + 18, 170, 20))
+            pygame.draw.rect(screen, (80, 60, 40), (x + 20, y + 34, 70, 40))
+            pygame.draw.rect(screen, steel, (x + 150, y + 12, 60, 12))
+            muzzle = (x + 210, y + 18)
+        else:                              # дробовик
+            pygame.draw.rect(screen, dark, (x + 10, y + 16, 190, 24))
+            pygame.draw.rect(screen, (120, 90, 50), (x + 30, y + 36, 80, 44))
+            pygame.draw.rect(screen, steel, (x + 120, y + 20, 90, 10))
+            muzzle = (x + 205, y + 22)
+        if flash and wid > 0:
+            pygame.draw.circle(screen, (255, 230, 140), muzzle, 14)
+            pygame.draw.circle(screen, (255, 255, 255), muzzle, 6)
+
+    def cinematic(self, screen, title, lines, sub, timer):
+        """Заставка локации: тёмный фон, печатающийся текст."""
+        screen.fill((4, 5, 9))
+        ttl = self.f_mid.render(title, True, S.CYAN)
+        screen.blit(ttl, (S.WIDTH // 2 - ttl.get_width() // 2, 90))
+        y = 170
+        shown = int(timer * 45)                      # ~45 знаков/сек
+        total = 0
+        for ln in lines:
+            take = max(0, min(len(ln), shown - total))
+            s = self.f_small.render(ln[:take], True, S.WHITE)
+            screen.blit(s, (S.WIDTH // 2 - s.get_width() // 2, y))
+            total += len(ln) + 8
+            y += 34
+        hint = self.f_small.render(sub, True, (140, 140, 150))
+        hint.set_alpha(int(160 + 95 * math.sin(timer * 4)))
+        screen.blit(hint, (S.WIDTH // 2 - hint.get_width() // 2, S.HEIGHT - 70))
+
     def _make_sword(self):
         surf = pygame.Surface((90, 260), pygame.SRCALPHA)
         blade = [(45, 0), (60, 30), (60, 190), (30, 190), (30, 30)]
@@ -42,7 +88,8 @@ class UI:
         return surf
 
     # ------------------------------------------------------------- HUD
-    def draw_hud(self, screen, player, t, msg, altar_cell, portal_open):
+    def draw_hud(self, screen, player, t, msg, altar_cell, portal_open,
+               level_def=None, anchor_cd=0.0):
         # здоровье
         bar = pygame.Rect(20, S.HEIGHT - 40, 220, 20)
         pygame.draw.rect(screen, (40, 40, 45), bar, border_radius=6)
@@ -59,13 +106,26 @@ class UI:
         pygame.draw.line(screen, (255, 255, 255, 200), (cx - 7, cy), (cx + 7, cy), 2)
         pygame.draw.line(screen, (255, 255, 255, 200), (cx, cy - 7), (cx, cy + 7), 2)
 
-        # подсказка управления
-        tip = "WASD ходьба | мышь поворот | ЛКМ удар | C присед | E/Q камера выше/ниже"
+        # название локации + подсказка управления
+        if level_def is not None:
+            nm = self.f_small.render(level_def.name, True, (150, 170, 200))
+            screen.blit(nm, (20, 34))
+        tip = "WASD+мышь | ЛКМ огонь | 1-3 оружие | F хроно-якорь | C присед"
         screen.blit(self.f_small.render(tip, True, (180, 180, 190)), (20, 12))
 
+        # оружие
+        wname = S.WEAPONS[player.weapon]['name']
+        wl = self.f_small.render(f"> {wname}", True, S.YELLOW)
+        screen.blit(wl, (20, S.HEIGHT - 70))
+
+        # кулдаун хроно-якоря
+        ak = "ЯКОРЬ [F] готов" if anchor_cd <= 0 else f"ЯКОРЬ [F] {anchor_cd:.0f}с"
+        a = self.f_small.render(ak, True, S.CYAN if anchor_cd <= 0 else (110, 110, 120))
+        screen.blit(a, (20, S.HEIGHT - 92))
+
         # цель уровня
-        goal = "ПОРТАЛ ОТКРЫТ — найди синий блок!" if portal_open \
-            else "Уничтожь всех врагов, чтобы открыть портал"
+        goal = ("ЗАЧИЩЕНО — иди к выходу!" if portal_open
+                else "Уничтожь всех врагов в локации")
         g = self.f_small.render(goal, True, S.CYAN if portal_open else S.ORANGE)
         screen.blit(g, (S.WIDTH - g.get_width() - 20, 12))
 
@@ -75,14 +135,16 @@ class UI:
             m.set_alpha(int(255 * min(1.0, msg[1] * 2)))
             screen.blit(m, (S.WIDTH // 2 - m.get_width() // 2, S.HEIGHT - 120))
 
-        # меч в руке: анимация удара + покачивание при ходьбе
-        swing = 0.0
+        # оружие в руке: отдача + покачивание при ходьбе
+        kick = 0.0
+        flash = False
         if player.attack_t > 0:
-            k = 1.0 - player.attack_t / S.ATTACK_COOLDOWN   # 0..1
-            swing = math.sin(k * math.pi) * 55              # взмах
-        bob = math.sin(player.bob_phase) * 6
-        sw = pygame.transform.rotozoom(self.sword, swing, 1.0)
-        screen.blit(sw, (S.WIDTH - 170, S.HEIGHT - 250 + bob))
+            cd = S.WEAPONS[player.weapon]['cd']
+            k = 1.0 - player.attack_t / cd                  # 0..1
+            kick = math.sin(k * math.pi) * 26
+            flash = k < 0.25 and player.weapon > 0          # вспышка дула
+        bob = math.sin(player.bob_phase) * 5
+        self._draw_gun(screen, player.weapon, kick, bob, flash)
 
         # красная пульсация при низком HP
         if player.hp <= 30 and player.hp > 0:
